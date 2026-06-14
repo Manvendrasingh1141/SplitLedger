@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String
+  passwordHash String
+  createdAt   DateTime @default(now())
+  groups      GroupMember[]
+  paidExpenses Expense[] @relation("PaidBy")
+  splits      ExpenseSplit[]
+  settlementsOut Settlement[] @relation("Payer")
+  settlementsIn  Settlement[] @relation("Payee")
+}
+
+model Group {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  members   GroupMember[]
+  expenses  Expense[]
+  settlements Settlement[]
+}
+
+model GroupMember {
+  id       String    @id @default(uuid())
+  groupId  String
+  userId   String
+  joinedAt DateTime
+  leftAt   DateTime?
+  group    Group @relation(fields: [groupId], references: [id])
+  user     User  @relation(fields: [userId], references: [id])
+  @@unique([groupId, userId, joinedAt])
+}
+
+model Expense {
+  id          String      @id @default(uuid())
+  groupId     String
+  paidById    String
+  amount      Decimal     @db.Decimal(12,2)
+  currency    String      @default("INR")
+  amountInr   Decimal     @db.Decimal(12,2)
+  description String
+  date        DateTime
+  splitType   SplitType
+  createdAt   DateTime    @default(now())
+  isSettlement Boolean    @default(false)
+  importRowId String?
+  group       Group       @relation(fields: [groupId], references: [id])
+  paidBy      User        @relation("PaidBy", fields: [paidById], references: [id])
+  splits      ExpenseSplit[]
+}
+
+enum SplitType {
+  EQUAL
+  EXACT
+  PERCENTAGE
+  SHARES
+}
+
+model ExpenseSplit {
+  id          String  @id @default(uuid())
+  expenseId   String
+  userId      String
+  shareAmount Decimal @db.Decimal(12,2)
+  sharePct    Decimal? @db.Decimal(5,2)
+  shareUnits  Int?
+  expense     Expense @relation(fields: [expenseId], references: [id])
+  user        User    @relation(fields: [userId], references: [id])
+}
+
+model Settlement {
+  id        String   @id @default(uuid())
+  groupId   String
+  payerId   String
+  payeeId   String
+  amount    Decimal  @db.Decimal(12,2)
+  date      DateTime
+  note      String?
+  createdAt DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id])
+  payer     User     @relation("Payer", fields: [payerId], references: [id])
+  payee     User     @relation("Payee", fields: [payeeId], references: [id])
+}
+
+model CurrencyRate {
+  id         String   @id @default(uuid())
+  fromCode   String
+  toCode     String   @default("INR")
+  rate       Decimal  @db.Decimal(12,6)
+  recordedAt DateTime @default(now())
+}
+
+model ImportSession {
+  id          String   @id @default(uuid())
+  filename    String
+  status      ImportStatus
+  totalRows   Int
+  importedRows Int     @default(0)
+  skippedRows  Int     @default(0)
+  flaggedRows  Int     @default(0)
+  createdAt   DateTime @default(now())
+  rows        ImportRow[]
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  AWAITING_REVIEW
+  COMPLETE
+  FAILED
+}
+
+model ImportRow {
+  id           String   @id @default(uuid())
+  sessionId    String
+  rowNumber    Int
+  rawData      Json
+  status       ImportRowStatus
+  anomalyType  String?
+  anomalyDetail String?
+  actionTaken  String?
+  expenseId    String?
+  session      ImportSession @relation(fields: [sessionId], references: [id])
+}
+
+enum ImportRowStatus {
+  IMPORTED
+  SKIPPED
+  FLAGGED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String
+  action     String
+  before     Json?
+  after      Json?
+  performedBy String?
+  createdAt  DateTime @default(now())
+  approved   Boolean?
+  approvedBy String?
+  approvedAt DateTime?
+}
