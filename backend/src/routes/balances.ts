@@ -11,7 +11,7 @@ router.use(authenticate);
 // GET /api/groups/:id/balances
 router.get('/groups/:id/balances', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { asOfDate } = req.query;
 
     const groupMembers = await prisma.groupMember.findMany({
@@ -55,6 +55,23 @@ router.get('/groups/:id/balances', async (req: AuthRequest, res) => {
     const asOf = asOfDate ? new Date(asOfDate as string) : undefined;
     
     const result = calculateBalances(members, expenses, settlements, asOf);
+    
+    // Convert balances to preferredCurrency
+    const preferredCurrency = req.user?.preferredCurrency || 'INR';
+    if (preferredCurrency !== 'INR') {
+      const { getConversionRate } = await import('../utils/currency');
+      const rate = await getConversionRate('INR', preferredCurrency);
+      
+      result.memberBalances.forEach(b => { b.net = b.net * rate; });
+      result.settlements.forEach(s => { 
+        (s as any).baseAmount = s.amount;
+        s.amount = s.amount * rate; 
+      });
+    } else {
+      result.settlements.forEach(s => { 
+        (s as any).baseAmount = s.amount;
+      });
+    }
     
     res.json(result);
   } catch (err) {

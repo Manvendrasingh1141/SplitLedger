@@ -42,22 +42,16 @@ export function calculateBalances(
 
   const getNumber = (val: number | Decimal) => typeof val === 'number' ? val : Number(val.toString());
 
-  // Process expenses
+    // Process expenses
   expenses.forEach((expense) => {
     if (asOfDate && expense.date > asOfDate) return;
 
-    // Filter valid members for this expense based on date
+    // Filter valid members for this expense
     const activeMemberIds = new Set(
       members
-        .filter((m) => m.joinedAt <= expense.date && (!m.leftAt || m.leftAt >= expense.date))
+        .filter((m) => !m.leftAt || m.leftAt >= expense.date)
         .map((m) => m.userId)
     );
-
-    const paidByActive = activeMemberIds.has(expense.paidById);
-    if (!paidByActive && memberBalances[expense.paidById]) {
-      // If payer was not active, we still credit them for what they paid.
-      // But ideally they should be active.
-    }
 
     if (memberBalances[expense.paidById]) {
       memberBalances[expense.paidById].net += getNumber(expense.amountInr);
@@ -65,9 +59,7 @@ export function calculateBalances(
 
     // Process splits
     expense.splits.forEach((split) => {
-      // Only charge if the user was active, otherwise redistribute?
-      // Wait, the prompt says "Verify each split participant was a member on expense.date".
-      // Let's assume the splits are already validated or we just apply them if they are active.
+      // Honor the split if the user is in the group and hasn't left before the expense
       if (activeMemberIds.has(split.userId) && memberBalances[split.userId]) {
         const share = getNumber(split.shareAmount);
         memberBalances[split.userId].net -= share;

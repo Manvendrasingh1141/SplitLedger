@@ -10,7 +10,7 @@ router.use(authenticate);
 // GET /api/groups/:id/settlements
 router.get('/groups/:id/settlements', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const settlements = await prisma.settlement.findMany({
       where: { groupId: id },
       include: {
@@ -28,7 +28,7 @@ router.get('/groups/:id/settlements', async (req: AuthRequest, res) => {
 // POST /api/groups/:id/settlements
 router.post('/groups/:id/settlements', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { payerId, payeeId, amount, date, note } = req.body;
 
     const settlement = await prisma.settlement.create({

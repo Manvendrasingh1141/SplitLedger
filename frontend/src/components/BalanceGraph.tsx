@@ -15,10 +15,11 @@ interface Member {
 interface BalanceGraphProps {
   members: Member[];
   settlements: Settlement[];
+  currencySymbol: string;
   onSettleUp: (settlement: Settlement) => void;
 }
 
-export const BalanceGraph: React.FC<BalanceGraphProps> = ({ members, settlements, onSettleUp }) => {
+export const BalanceGraph: React.FC<BalanceGraphProps> = ({ members, settlements, currencySymbol, onSettleUp }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Filter out members with exactly 0 net balance
@@ -108,7 +109,7 @@ export const BalanceGraph: React.FC<BalanceGraphProps> = ({ members, settlements
                 textAnchor="middle"
                 className="font-medium"
               >
-                ₹{settlement.amount.toFixed(2)}
+                {currencySymbol}{settlement.amount.toFixed(2)}
               </text>
             </g>
           );
@@ -163,36 +164,35 @@ export const BalanceGraph: React.FC<BalanceGraphProps> = ({ members, settlements
         })}
       </svg>
       
-      <div className="mt-8 w-full max-w-2xl">
-        <h3 className="text-lg font-semibold mb-4">Settlements to Make</h3>
-        <div className="space-y-3">
-          {settlements.map((s, i) => {
-            const fromName = getNode(s.from)?.name || 'Unknown';
-            const toName = getNode(s.to)?.name || 'Unknown';
-            return (
-              <div key={i} className="card p-4 flex items-center justify-between">
-                <div>
-                  <span className="font-medium text-text-primary">{fromName}</span>
-                  <span className="text-text-secondary mx-2">pays</span>
-                  <span className="font-medium text-text-primary">{toName}</span>
+      {settlements.length > 0 && (
+        <div className="mt-8 w-full max-w-2xl">
+          <h3 className="text-lg font-semibold mb-4">Settlements to Make</h3>
+          <div className="space-y-3">
+            {settlements.map((s, i) => {
+              const fromName = getNode(s.from)?.name || 'Unknown';
+              const toName = getNode(s.to)?.name || 'Unknown';
+              return (
+                <div key={i} className="card p-4 flex items-center justify-between">
+                  <div>
+                    <span className="font-medium text-text-primary">{fromName}</span>
+                    <span className="text-text-secondary mx-2">pays</span>
+                    <span className="font-medium text-text-primary">{toName}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="font-mono font-bold text-danger">{currencySymbol}{s.amount.toFixed(2)}</span>
+                    <button 
+                      onClick={() => onSettleUp(s)}
+                      className="btn-secondary text-sm py-1.5"
+                    >
+                      Settle Up
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="font-mono font-bold text-danger">₹{s.amount.toFixed(2)}</span>
-                  <button 
-                    onClick={() => onSettleUp(s)}
-                    className="btn-secondary text-sm py-1.5"
-                  >
-                    Settle Up
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {settlements.length === 0 && (
-            <p className="text-success text-center">Everyone is settled up!</p>
-          )}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

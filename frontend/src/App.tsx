@@ -10,23 +10,32 @@ import { GroupDetail } from './pages/GroupDetail';
 import { Import } from './pages/Import';
 import { Settlements } from './pages/Settlements';
 
+import { SocketProvider } from './context/SocketContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { Toaster } from 'react-hot-toast';
+
 function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          <Route element={<Layout />}>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/groups" element={<Groups />} />
-            <Route path="/groups/:id" element={<GroupDetail />} />
-            <Route path="/import" element={<Import />} />
-            <Route path="/settlements" element={<Settlements />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <SocketProvider>
+        <NotificationProvider>
+          <BrowserRouter>
+            <Toaster position="top-right" />
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              
+              <Route element={<Layout />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/groups" element={<Groups />} />
+                <Route path="/groups/:id" element={<GroupDetail />} />
+                <Route path="/import" element={<Import />} />
+                <Route path="/settlements" element={<Settlements />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </NotificationProvider>
+      </SocketProvider>
     </AuthProvider>
   );
 }

@@ -12,21 +12,25 @@ model User {
   email       String   @unique
   name        String
   passwordHash String
+  preferredCurrency String @default("INR")
   createdAt   DateTime @default(now())
   groups      GroupMember[]
   paidExpenses Expense[] @relation("PaidBy")
   splits      ExpenseSplit[]
   settlementsOut Settlement[] @relation("Payer")
   settlementsIn  Settlement[] @relation("Payee")
+  joinRequests   GroupJoinRequest[]
+  notifications  Notification[]
 }
 
 model Group {
   id        String   @id @default(uuid())
-  name      String
+  name      String   @unique
   createdAt DateTime @default(now())
   members   GroupMember[]
   expenses  Expense[]
   settlements Settlement[]
+  joinRequests GroupJoinRequest[]
 }
 
 model GroupMember {
@@ -35,6 +39,7 @@ model GroupMember {
   userId   String
   joinedAt DateTime
   leftAt   DateTime?
+  isAdmin  Boolean   @default(false)
   group    Group @relation(fields: [groupId], references: [id])
   user     User  @relation(fields: [userId], references: [id])
   @@unique([groupId, userId, joinedAt])
@@ -152,4 +157,31 @@ model AuditLog {
   approved   Boolean?
   approvedBy String?
   approvedAt DateTime?
+}
+
+model GroupJoinRequest {
+  id        String   @id @default(uuid())
+  groupId   String
+  userId    String
+  status    JoinRequestStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  group     Group    @relation(fields: [groupId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  @@unique([groupId, userId])
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  message   String
+  type      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
 }

@@ -22,7 +22,7 @@ router.post('/register', async (req, res) => {
     });
 
     const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET || 'secret', { expiresIn: '7d' });
-    res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+    res.json({ token, user: { id: user.id, email: user.email, name: user.name, preferredCurrency: user.preferredCurrency } });
   } catch (err) {
     res.status(500).json({ error: 'Failed to register' });
   }
@@ -43,7 +43,7 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET || 'secret', { expiresIn: '7d' });
-    res.json({ token, user: { id: user.id, email: user.email, name: user.name } });
+    res.json({ token, user: { id: user.id, email: user.email, name: user.name, preferredCurrency: user.preferredCurrency } });
   } catch (err) {
     res.status(500).json({ error: 'Failed to login' });
   }
@@ -51,6 +51,21 @@ router.post('/login', async (req, res) => {
 
 router.get('/me', authenticate, (req: AuthRequest, res) => {
   res.json({ user: req.user });
+});
+
+router.patch('/profile', authenticate, async (req: AuthRequest, res) => {
+  try {
+    const { preferredCurrency } = req.body;
+    const userId = req.user!.id;
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { preferredCurrency },
+      select: { id: true, email: true, name: true, preferredCurrency: true }
+    });
+    res.json({ user });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
 });
 
 export default router;

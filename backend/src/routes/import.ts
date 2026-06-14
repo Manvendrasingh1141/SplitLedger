@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import csv from 'csv-parser';
 import fs from 'fs';
+import crypto from 'crypto';
 import { PrismaClient, ImportStatus, ImportRowStatus, SplitType } from '@prisma/client';
 import { authenticate, AuthRequest } from '../middleware/authMiddleware';
 import { processImportRow, ImportRowData } from '../import/importPipeline';
@@ -45,7 +46,6 @@ async function processCsv(sessionId: string, rows: any[]) {
 
   const existingExpenses = await prisma.expense.findMany({ select: { date: true, amount: true, paidById: true, description: true } });
   const existingHashes = new Set(existingExpenses.map(e => {
-    import crypto from 'crypto';
     return crypto.createHash('md5').update(`${e.date.toISOString()}${e.amount}${e.paidById}${e.description}`).digest('hex');
   }));
 
@@ -83,7 +83,7 @@ async function processCsv(sessionId: string, rows: any[]) {
     const anomalies = processImportRow(row, validUsers, existingHashes, allRows, rates, memberships);
     
     // Determine status
-    let status = ImportRowStatus.IMPORTED;
+    let status: ImportRowStatus = ImportRowStatus.IMPORTED;
     let anomalyType = null;
     let anomalyDetail = null;
     let actionTaken = null;
@@ -144,7 +144,7 @@ async function processCsv(sessionId: string, rows: any[]) {
 // GET /api/import/:sessionId
 router.get('/:sessionId', async (req: AuthRequest, res) => {
   try {
-    const { sessionId } = req.params;
+    const sessionId = req.params.sessionId as string;
     const session = await prisma.importSession.findUnique({ where: { id: sessionId } });
     if (!session) return res.status(404).json({ error: 'Session not found' });
     res.json(session);
@@ -156,7 +156,7 @@ router.get('/:sessionId', async (req: AuthRequest, res) => {
 // GET /api/import/:sessionId/rows
 router.get('/:sessionId/rows', async (req: AuthRequest, res) => {
   try {
-    const { sessionId } = req.params;
+    const sessionId = req.params.sessionId as string;
     const rows = await prisma.importRow.findMany({
       where: { sessionId, status: { in: [ImportRowStatus.FLAGGED, ImportRowStatus.PENDING_APPROVAL] } },
       orderBy: { rowNumber: 'asc' }
@@ -170,7 +170,7 @@ router.get('/:sessionId/rows', async (req: AuthRequest, res) => {
 // POST /api/import/:sessionId/rows/:rowId/approve
 router.post('/:sessionId/rows/:rowId/approve', async (req: AuthRequest, res) => {
   try {
-    const { rowId } = req.params;
+    const rowId = req.params.rowId as string;
     const row = await prisma.importRow.update({
       where: { id: rowId },
       data: { status: ImportRowStatus.APPROVED }
@@ -184,7 +184,7 @@ router.post('/:sessionId/rows/:rowId/approve', async (req: AuthRequest, res) => 
 // POST /api/import/:sessionId/rows/:rowId/reject
 router.post('/:sessionId/rows/:rowId/reject', async (req: AuthRequest, res) => {
   try {
-    const { rowId } = req.params;
+    const rowId = req.params.rowId as string;
     const row = await prisma.importRow.update({
       where: { id: rowId },
       data: { status: ImportRowStatus.REJECTED }
@@ -198,7 +198,7 @@ router.post('/:sessionId/rows/:rowId/reject', async (req: AuthRequest, res) => {
 // POST /api/import/:sessionId/confirm
 router.post('/:sessionId/confirm', async (req: AuthRequest, res) => {
   try {
-    const { sessionId } = req.params;
+    const sessionId = req.params.sessionId as string;
     
     // In a real app, we'd process APPROVED and IMPORTED rows and create Expenses here.
     // For now, mark session as COMPLETE.
@@ -215,7 +215,7 @@ router.post('/:sessionId/confirm', async (req: AuthRequest, res) => {
 // GET /api/import/:sessionId/report
 router.get('/:sessionId/report', async (req: AuthRequest, res) => {
   try {
-    const { sessionId } = req.params;
+    const sessionId = req.params.sessionId as string;
     const session = await prisma.importSession.findUnique({
       where: { id: sessionId },
       include: { rows: true }

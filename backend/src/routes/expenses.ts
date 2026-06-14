@@ -10,7 +10,7 @@ router.use(authenticate);
 // GET /api/groups/:id/expenses
 router.get('/groups/:id/expenses', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { startDate, endDate, page = 1, limit = 50 } = req.query;
 
     const whereClause: any = { groupId: id };
@@ -30,9 +30,21 @@ router.get('/groups/:id/expenses', async (req: AuthRequest, res) => {
       take: Number(limit),
     });
 
+    let mappedExpenses = expenses.map(e => ({ ...e, convertedAmount: Number(e.amountInr) }));
+
+    const preferredCurrency = req.user?.preferredCurrency || 'INR';
+    if (preferredCurrency !== 'INR') {
+      const { getConversionRate } = await import('../utils/currency');
+      const rate = await getConversionRate('INR', preferredCurrency);
+      mappedExpenses = mappedExpenses.map(e => ({
+        ...e,
+        convertedAmount: Number(e.amountInr) * rate
+      }));
+    }
+
     const total = await prisma.expense.count({ where: whereClause });
 
-    res.json({ expenses, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) });
+    res.json({ expenses: mappedExpenses, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) });
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch expenses' });
   }
@@ -41,17 +53,19 @@ router.get('/groups/:id/expenses', async (req: AuthRequest, res) => {
 // POST /api/groups/:id/expenses
 router.post('/groups/:id/expenses', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { paidById, amount, currency, description, date, splitType, splits } = req.body;
     
     let amountInr = amount;
+    let rate = 1;
     if (currency !== 'INR') {
       const rateObj = await prisma.currencyRate.findFirst({
         where: { fromCode: currency, toCode: 'INR' },
         orderBy: { recordedAt: 'desc' }
       });
       if (rateObj) {
-        amountInr = Number(amount) * Number(rateObj.rate);
+        rate = Number(rateObj.rate);
+        amountInr = Number(amount) * rate;
       }
     }
 
@@ -68,7 +82,7 @@ router.post('/groups/:id/expenses', async (req: AuthRequest, res) => {
         splits: {
           create: splits.map((s: any) => ({
             userId: s.userId,
-            shareAmount: s.shareAmount,
+            shareAmount: s.shareAmount ? Number(s.shareAmount) * rate : null,
             sharePct: s.sharePct,
             shareUnits: s.shareUnits,
           })),
@@ -86,7 +100,7 @@ router.post('/groups/:id/expenses', async (req: AuthRequest, res) => {
 // GET /api/expenses/:id
 router.get('/expenses/:id', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const expense = await prisma.expense.findUnique({
       where: { id },
       include: {
@@ -104,7 +118,7 @@ router.get('/expenses/:id', async (req: AuthRequest, res) => {
 // PATCH /api/expenses/:id
 router.patch('/expenses/:id', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { description, amount, splits } = req.body;
 
     const expense = await prisma.expense.update({
@@ -135,7 +149,7 @@ router.patch('/expenses/:id', async (req: AuthRequest, res) => {
 // DELETE /api/expenses/:id
 router.delete('/expenses/:id', async (req: AuthRequest, res) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const expense = await prisma.expense.findUnique({ where: { id }, include: { splits: { include: { user: true } } } });
     if (!expense) return res.status(404).json({ error: 'Expense not found' });
 
